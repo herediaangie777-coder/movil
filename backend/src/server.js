@@ -2,9 +2,10 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import routes from './routes.js';
+import routes, { publicRoutes } from './routes.js';
 import { errorHandler } from './errors.js';
 import { pool } from './db.js';
+import { ensureAuthSchema } from './auth-schema.js';
 
 if (!process.env.DATABASE_URL || !process.env.JWT_SECRET) {
   throw new Error('Configura DATABASE_URL y JWT_SECRET en el entorno del servidor.');
@@ -37,6 +38,7 @@ app.use((req, res, next) => {
   }
   return next();
 });
+app.use('/api', publicRoutes);
 app.use('/api', routes);
 app.use((req, res) => res.status(404).json({
   error: { code: 'NOT_FOUND', message: 'Ruta no encontrada.' },
@@ -44,7 +46,9 @@ app.use((req, res) => res.status(404).json({
 app.use(errorHandler);
 
 const port = Number(process.env.PORT || 3000);
-const server = app.listen(port, () => console.log(`API lista en puerto ${port}.`));
+let server;
+await ensureAuthSchema();
+server = app.listen(port, () => console.log(`API lista en puerto ${port}.`));
 
 async function shutdown() {
   server.close(async () => {

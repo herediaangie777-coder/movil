@@ -22,13 +22,14 @@ export async function listSales(req, res) {
           'id_producto', p.id_producto, 'producto', p.presentacion,
           'tipo_producto', p.tipo_producto, 'unidad_medida', dv.unidad_medida,
           'cantidad', dv.cantidad, 'precio_unitario', dv.precio_unitario,
-          'id_lote', dv.id_lote
+          'id_lote', dv.id_lote, 'numero_lote', l.numero_lote
         )) FILTER (WHERE dv.id_detalle_venta IS NOT NULL),
         '[]'::json
       ) AS items
      FROM public.ventas v
      LEFT JOIN public.detalle_venta dv ON dv.id_venta = v.id_venta
      LEFT JOIN public.productos p ON p.id_producto = dv.id_producto
+     LEFT JOIN public.lotes l ON l.id_lote = dv.id_lote
      GROUP BY v.id_venta ORDER BY v.fecha_venta DESC
      LIMIT 200`,
   );

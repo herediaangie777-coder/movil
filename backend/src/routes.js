@@ -1,9 +1,18 @@
 import { Router } from 'express';
 import { asyncHandler } from './errors.js';
 import { requireAuth } from './middleware/auth.js';
-import { login } from './controllers/auth.js';
+import {
+  getCurrentUser,
+  login,
+  register,
+  requestPasswordReset,
+  resetPassword,
+  updateCurrentUser,
+  verifyPasswordResetCode,
+} from './controllers/auth.js';
 import { createProduct, deactivateProduct, listProducts, updateProduct } from './controllers/products.js';
 import { listLots, updateLotQuantity } from './controllers/lots.js';
+import { listLocations } from './controllers/locations.js';
 import { cancelSale, createSale, listSales } from './controllers/sales.js';
 import { getDashboard } from './controllers/dashboard.js';
 import { createUser, getUser, listUsers, setUserStatus, updateUser } from './controllers/users.js';
@@ -24,10 +33,12 @@ import {
 } from './controllers/clients.js';
 import {
   cancelProduction,
+  addProductionDetail,
   createProduction,
   finalizeProduction,
   getProduction,
   listProduction,
+  updateProduction,
 } from './controllers/production.js';
 import {
   cancelPurchase,
@@ -43,17 +54,25 @@ import {
   updateCategory,
 } from './controllers/categories.js';
 
-const router = Router();
-router.post('/auth/login', asyncHandler(login));
-router.get('/health', (req, res) => res.json({ status: 'ok' }));
+export const publicRoutes = Router();
+publicRoutes.post('/auth/login', asyncHandler(login));
+publicRoutes.post('/auth/register', asyncHandler(register));
+publicRoutes.post('/auth/password/forgot', asyncHandler(requestPasswordReset));
+publicRoutes.post('/auth/password/verify', asyncHandler(verifyPasswordResetCode));
+publicRoutes.post('/auth/password/reset', asyncHandler(resetPassword));
+publicRoutes.get('/health', (req, res) => res.json({ status: 'ok' }));
 
+const router = Router();
 router.use(requireAuth);
+router.get('/auth/me', asyncHandler(getCurrentUser));
+router.put('/auth/me', asyncHandler(updateCurrentUser));
 router.get('/productos', asyncHandler(listProducts));
 router.post('/productos', asyncHandler(createProduct));
 router.put('/productos/:id', asyncHandler(updateProduct));
 router.delete('/productos/:id', asyncHandler(deactivateProduct));
 router.get('/lotes', asyncHandler(listLots));
 router.patch('/lotes/:id/cantidad', asyncHandler(updateLotQuantity));
+router.get('/ubicaciones', asyncHandler(listLocations));
 router.get('/ventas', asyncHandler(listSales));
 router.post('/ventas', asyncHandler(createSale));
 router.post('/ventas/:id/anular', asyncHandler(cancelSale));
@@ -77,6 +96,8 @@ router.patch('/clientes/:numero_documento/estado', asyncHandler(setClientStatus)
 router.get('/produccion', asyncHandler(listProduction));
 router.get('/produccion/:id', asyncHandler(getProduction));
 router.post('/produccion', asyncHandler(createProduction));
+router.put('/produccion/:id', asyncHandler(updateProduction));
+router.post('/produccion/:id/detalles', asyncHandler(addProductionDetail));
 router.post('/produccion/:id/finalizar', asyncHandler(finalizeProduction));
 router.post('/produccion/:id/anular', asyncHandler(cancelProduction));
 router.get('/compras', asyncHandler(listPurchases));
