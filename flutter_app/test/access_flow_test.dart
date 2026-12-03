@@ -12,6 +12,47 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets('distingue error de conexión de credenciales incorrectas',
+      (tester) async {
+    final controller = PosController(
+      apiClient: ApiClient(
+        client: MockClient((_) async {
+          throw http.ClientException('connection refused');
+        }),
+      ),
+      sessionStore: MemorySessionStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: LoginScreen(
+          controller: controller,
+          darkModeEnabled: false,
+          onDarkModeChanged: (_) {},
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'admin@fresas.co',
+    );
+    await tester.enterText(find.byType(TextFormField).last, 'Admin123*');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Iniciar sesión'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'No se pudo conectar al servidor. Revisa tu conexión e inténtalo de nuevo.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Correo o contraseña incorrectos.'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('mantiene la espera de inicio de sesión sin texto técnico',
       (tester) async {
     final response = Completer<http.Response>();

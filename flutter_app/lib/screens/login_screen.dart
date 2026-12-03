@@ -55,7 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _error = widget.controller.lastError == null
               ? 'Correo o contraseña incorrectos.'
-              : 'No fue posible acceder. Verifica las credenciales e inténtalo de nuevo.';
+              : 'No se pudo conectar al servidor. Revisa tu conexión e inténtalo de nuevo.';
         });
       }
     } on ApiException catch (error) {

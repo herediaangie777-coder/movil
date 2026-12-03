@@ -46,6 +46,57 @@ void main() {
       expect(find.text('Rend. Transformación'), findsOneWidget);
       expect(find.byType(DropdownButtonFormField<DashboardPeriod>),
           findsOneWidget);
+      expect(find.textContaining('Hola,'), findsNothing);
+      expect(
+        find.textContaining('Plaza Minorista José María Villa'),
+        findsNothing,
+      );
+      expect(find.byTooltip('Actualizar datos'), findsNothing);
+      expect(find.byIcon(Icons.refresh), findsNothing);
+
+      final kpiCards =
+          tester.widgetList<Card>(find.byType(Card)).take(4).toList();
+      expect(
+        kpiCards.map(
+          (card) => (card.shape! as RoundedRectangleBorder).side.color,
+        ),
+        [
+          AppTokens.brandPink,
+          AppTokens.successStrong,
+          AppTokens.successStrong,
+          AppTokens.brandPink,
+        ],
+      );
+
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      final inventoryGrid = find.byType(GridView).at(1);
+      final freshCard = tester.widget<Card>(
+        find.ancestor(
+          of: find.descendant(
+            of: inventoryGrid,
+            matching: find.text('Fresa Fresca'),
+          ),
+          matching: find.byType(Card),
+        ),
+      );
+      final frozenCard = tester.widget<Card>(
+        find.ancestor(
+          of: find.descendant(
+            of: inventoryGrid,
+            matching: find.text('Fresa Congelada'),
+          ),
+          matching: find.byType(Card),
+        ),
+      );
+      expect(
+        (freshCard.shape! as RoundedRectangleBorder).side.color,
+        AppTokens.successStrong,
+      );
+      expect(
+        (frozenCard.shape! as RoundedRectangleBorder).side.color,
+        theme.colorScheme.primary,
+      );
 
       await tester.drag(find.byType(ListView), const Offset(0, -1200));
       await tester.pumpAndSettle();

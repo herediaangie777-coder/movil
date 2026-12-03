@@ -9,6 +9,58 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets('el encabezado usa degradado y contraste en ambos temas',
+      (tester) async {
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      final controller = PosController(
+        apiClient: ApiClient(
+          client: MockClient((_) async => http.Response('{}', 500)),
+        ),
+      );
+      controller.login('admin@fresas.co', 'Admin123');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          darkTheme: AppTheme.dark,
+          home: HomeScreen(
+            controller: controller,
+            darkModeEnabled: theme.brightness == Brightness.dark,
+            onDarkModeChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final appBar = tester.widget<AppBar>(find.byType(AppBar));
+      final decoration = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final gradient =
+          (decoration.decoration as BoxDecoration).gradient! as LinearGradient;
+      final foreground = theme.brightness == Brightness.dark
+          ? Colors.white
+          : const Color(0xFF3B2930);
+      expect(gradient.begin, Alignment.topLeft);
+      expect(gradient.end, Alignment.bottomRight);
+      expect(
+        gradient.colors,
+        theme.brightness == Brightness.dark
+            ? const [Color(0xFF7A3D49), Color(0xFF365D4D)]
+            : const [Color(0xFFF6D5D8), Color(0xFFCDE8DC)],
+      );
+      expect(appBar.foregroundColor, foreground);
+      expect(appBar.iconTheme?.color, foreground);
+      expect(find.text('Fresas del Oriente'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    }
+  });
+
   testWidgets('muestra solo los cuatro destinos y permite abrir Perfil',
       (tester) async {
     tester.view.physicalSize = const Size(360, 800);

@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 
 void main() {
   test('usa Render con prefijo /api y espera al cold start', () async {
+    expect(ApiConfig.baseUri.scheme, 'https');
     expect(ApiConfig.baseUri.host, 'backend-2qp8.onrender.com');
     expect(ApiConfig.baseUri.path, '/api/');
 
@@ -22,6 +23,33 @@ void main() {
     );
     expect(client.timeout, greaterThanOrEqualTo(const Duration(seconds: 65)));
     await client.get('/ping');
+    client.close();
+  });
+
+  test('usa Render por defecto en auth y en servicios API', () async {
+    final paths = <String>[];
+    final client = ApiClient(
+      client: MockClient((request) async {
+        paths.add(request.url.path);
+        expect(request.url.scheme, 'https');
+        expect(request.url.host, 'backend-2qp8.onrender.com');
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await client.postPublic('/auth/login', {
+      'correo': 'ana@example.com',
+      'contrasenia': 'clave',
+    });
+    await client.postPublic('/auth/password/forgot', {
+      'correo': 'ana@example.com',
+    });
+    await client.get('/dashboard');
+    expect(paths, [
+      '/api/auth/login',
+      '/api/auth/password/forgot',
+      '/api/dashboard',
+    ]);
     client.close();
   });
 
@@ -101,6 +129,48 @@ void main() {
       ),
     );
     expect(client.accessToken, isNull);
+    client.close();
+  });
+
+  test('conserva todos los campos extra de errores HTTP', () async {
+    final client = ApiClient(
+      baseUri: Uri.parse('https://api.fresas.test/api'),
+      client: MockClient((_) async => http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'BUSINESS_RULE_VIOLATION',
+                'message': 'No se pudo registrar.',
+                'details': {'saldo': 'Insuficiente.'},
+                'errors': ['Revisa el lote.'],
+              },
+              'details': 'Detalle adicional.',
+            }),
+            400,
+          )),
+    );
+
+    await expectLater(
+      client.post('/produccion', {}),
+      throwsA(
+        isA<ApiException>()
+            .having((error) => error.hasServerMessage, 'hasServerMessage', true)
+            .having(
+              (error) => error.detail,
+              'detail',
+              contains('saldo: Insuficiente.'),
+            )
+            .having(
+              (error) => error.detail,
+              'detail',
+              contains('Revisa el lote.'),
+            )
+            .having(
+              (error) => error.detail,
+              'detail',
+              contains('Detalle adicional.'),
+            ),
+      ),
+    );
     client.close();
   });
 

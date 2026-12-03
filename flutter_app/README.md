@@ -18,17 +18,11 @@ flutter run -d chrome --web-port 56362
 ```
 
 La URL predeterminada es `https://backend-2qp8.onrender.com/api` en todas las
-plataformas. El cliente agrega automáticamente `/api` si `API_BASE_URL` se
-configura solo con el origen. Para usar un backend local:
-
-```shell
-flutter run --dart-define=API_BASE_URL=http://localhost:3000/api
-```
-
-En un emulador Android usa `http://10.0.2.2:3000`; en un dispositivo físico,
-configura un host alcanzable. Las peticiones esperan hasta 75 segundos para
-permitir que Render despierte su instancia gratuita. Las fuentes Outfit e Inter
-se empaquetan localmente con sus licencias OFL.
+plataformas; login, recuperación de contraseña y los demás servicios API usan
+esta misma configuración. El cliente agrega automáticamente `/api` si
+`API_BASE_URL` se configura solo con el origen. Las peticiones esperan hasta
+75 segundos para permitir que Render despierte su instancia gratuita. Las
+fuentes Outfit e Inter se empaquetan localmente con sus licencias OFL.
 
 ## Acceso y configuración de la API
 

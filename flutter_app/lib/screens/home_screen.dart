@@ -159,9 +159,27 @@ class _HomeScreenState extends State<HomeScreen> {
         final title = _selectedIndex == 0
             ? 'Fresas del Oriente'
             : _destinations[_selectedIndex].label;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final headerForeground =
+            isDark ? Colors.white : const Color(0xFF3B2930);
+        final headerGradientColors = isDark
+            ? const [Color(0xFF7A3D49), Color(0xFF365D4D)]
+            : const [Color(0xFFF6D5D8), Color(0xFFCDE8DC)];
         final activeAlertCount = _activeAlertCount;
         return Scaffold(
           appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            foregroundColor: headerForeground,
+            iconTheme: IconThemeData(color: headerForeground),
+            flexibleSpace: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: headerGradientColors,
+                ),
+              ),
+            ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -173,14 +191,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontFamily: 'Outfit',
                     fontVariations: [FontVariation('wght', 800)],
                     fontWeight: FontWeight.w800,
-                  ),
+                  ).copyWith(color: headerForeground),
                 ),
                 Text(
                   '${widget.controller.currentUser!.name} · '
                   '${widget.controller.currentUser!.role.label}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: headerForeground.withValues(alpha: 0.82),
+                      ),
                 ),
               ],
             ),
@@ -213,10 +233,8 @@ class _HomeScreenState extends State<HomeScreen> {
               IconButton(
                 tooltip: 'Cerrar sesión',
                 onPressed: _logout,
-                icon: const Icon(
-                  Icons.meeting_room_outlined,
-                  color: AppTokens.error,
-                ),
+                icon:
+                    Icon(Icons.meeting_room_outlined, color: headerForeground),
               ),
               const SizedBox(width: 4),
             ],

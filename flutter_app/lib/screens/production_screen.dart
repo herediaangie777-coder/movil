@@ -849,8 +849,14 @@ class _ProductionDialogState extends State<_ProductionDialog> {
                         onChanged: (_) => setState(() {}),
                         validator: (value) {
                           final amount = _parse(value ?? '');
+                          if (!amount.isFinite) {
+                            return 'Ingresa una cantidad válida.';
+                          }
                           if (amount <= 0) {
                             return 'Ingresa una cantidad mayor que cero.';
+                          }
+                          if (!_hasAtMostTwoDecimals(amount)) {
+                            return 'Máximo 2 decimales.';
                           }
                           if (_lot != null && amount > _availableFor(_lot)) {
                             return 'Supera el saldo disponible.';
@@ -878,7 +884,13 @@ class _ProductionDialogState extends State<_ProductionDialog> {
                   ),
                   validator: (value) {
                     final waste = _parse(value ?? '');
-                    if (waste < 0 || waste >= quantity) {
+                    if (!waste.isFinite || waste < 0) {
+                      return 'La merma debe ser un número mayor o igual a cero.';
+                    }
+                    if (!_hasAtMostTwoDecimals(waste)) {
+                      return 'Máximo 2 decimales.';
+                    }
+                    if (waste >= quantity) {
                       return 'La merma debe ser menor que la cantidad procesada.';
                     }
                     return null;
@@ -963,37 +975,40 @@ class _ProductionDialogState extends State<_ProductionDialog> {
 
   Future<void> _save() async {
     if (_formKey.currentState?.validate() != true || _lot == null) return;
+    final lot = _lot!;
+    final inputKg = _parse(_input.text);
+    final wasteKg = _parse(_waste.text);
+    final observations = _observations.text.trim();
+    final productionDate = _productionDate;
     setState(() => _saving = true);
     try {
-      final inputKg = _parse(_input.text);
-      final wasteKg = _parse(_waste.text);
       final order = widget.order;
       if (order == null) {
         if (widget.controller.isOfflineMode) {
           widget.controller.registerProduction(
-            lot: _lot!,
+            lot: lot,
             inputKg: inputKg,
             wasteKg: wasteKg,
-            productionDate: _productionDate,
-            observations: _observations.text.trim(),
+            productionDate: productionDate,
+            observations: observations,
           );
         } else {
           await widget.controller.registerProductionOnline(
-            lot: _lot!,
+            lot: lot,
             inputKg: inputKg,
             wasteKg: wasteKg,
-            productionDate: _productionDate,
-            observations: _observations.text.trim(),
+            productionDate: productionDate,
+            observations: observations,
           );
         }
       } else {
         await widget.controller.updateProduction(
           order: order,
-          lot: _lot!,
+          lot: lot,
           inputKg: inputKg,
           wasteKg: wasteKg,
-          productionDate: _productionDate,
-          observations: _observations.text.trim(),
+          productionDate: productionDate,
+          observations: observations,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -1002,12 +1017,40 @@ class _ProductionDialogState extends State<_ProductionDialog> {
     } on ApiUnavailableException {
       _showError('No se pudo guardar la producción. Inténtalo de nuevo.');
     } on ApiException catch (error) {
-      _showError(error.statusCode >= 500
-          ? 'No se pudo guardar la producción. Inténtalo de nuevo.'
-          : error.message);
+      _showError(
+        _productionApiErrorMessage(
+          error,
+          lot: lot,
+          inputKg: inputKg,
+        ),
+      );
     } on FormatException {
       _showError('No se pudo guardar la producción. Inténtalo de nuevo.');
     }
+  }
+
+  String _productionApiErrorMessage(
+    ApiException error, {
+    required FreshLot lot,
+    required double inputKg,
+  }) {
+    final messages = <String>[];
+    final message = error.message.trim();
+    if (message.isNotEmpty &&
+        (error.hasServerMessage || error.detail == null)) {
+      messages.add(message);
+    }
+    final detail = error.detail?.trim();
+    if (detail != null && detail.isNotEmpty && !messages.contains(detail)) {
+      messages.add(detail);
+    }
+    if (detail == null || detail.isEmpty) {
+      messages.add(
+        'Código: ${error.code}; lote: ${lot.code} (ID ${lot.id}); '
+        'cantidad enviada: ${inputKg.toStringAsFixed(2)} kg.',
+      );
+    }
+    return messages.join('\n');
   }
 
   void _showError(String message) {
@@ -1572,3 +1615,6 @@ String _outputCategory(PosController controller, ProductionOrder order) {
 
 double _parse(String value) =>
     double.tryParse(value.trim().replaceAll(',', '.')) ?? 0;
+
+bool _hasAtMostTwoDecimals(double value) =>
+    (value * 100 - (value * 100).round()).abs() < 1e-8;

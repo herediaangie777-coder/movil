@@ -166,6 +166,17 @@ void main() {
           request.method == 'POST' && request.url.path == '/api/produccion',
     );
     final createBody = jsonDecode(createRequest.body) as Map<String, dynamic>;
+    expect(createBody['id_lote_origen'], sourceLot.id);
+    expect(
+      createBody.keys.toSet(),
+      {
+        'id_lote_origen',
+        'cantidad_a_procesar',
+        'merma',
+        'fecha_produccion',
+        'observaciones',
+      },
+    );
     expect(createBody['fecha_produccion'], '2026-12-01');
     expect(createBody['merma'], 0.1);
     expect(createBody['observaciones'], 'Turno inicial');

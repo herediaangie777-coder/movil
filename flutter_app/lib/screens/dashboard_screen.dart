@@ -137,8 +137,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
             children: [
-              _buildWelcome(context),
-              const SizedBox(height: 18),
               _buildPeriodPicker(context),
               const SizedBox(height: 12),
               _buildKpiGrid(
@@ -164,43 +162,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildWelcome(BuildContext context) {
-    final theme = Theme.of(context);
-    final user = widget.controller.currentUser;
-    final fullName = user?.name.trim() ?? '';
-    final firstName = user?.firstName ??
-        (fullName.isEmpty ? 'equipo' : fullName.split(RegExp(r'\s+')).first);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Hola, $firstName',
-          style: theme.textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 3),
-        Text(
-          '${AppTokens.locationName} · ${AppTokens.locationDetails}',
-          style: theme.textTheme.bodySmall,
-        ),
-        Row(
-          children: [
-            const Spacer(),
-            IconButton(
-              tooltip: 'Actualizar datos',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _refresh(context),
-              icon: Icon(
-                Icons.refresh,
-                color: theme.colorScheme.primary,
-                size: 21,
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -272,6 +233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: _period.salesTitle,
           value: formatCop(currentSales),
           icon: Icons.shopping_cart_outlined,
+          accent: AppTokens.brandPink,
           status: salesDelta == null
               ? 'Sin comparativo'
               : _percentageDelta(salesDelta, suffix: _period.comparisonLabel),
@@ -291,6 +253,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Ingresos del Mes',
           value: formatCop(currentIncome),
           icon: Icons.shopping_bag_outlined,
+          accent: AppTokens.successStrong,
           status: incomeDelta == null
               ? 'Sin comparativo'
               : _percentageDelta(incomeDelta, suffix: 'vs. mes anterior'),
@@ -310,6 +273,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Stock Fresco Crítico',
           value: '${widget.controller.freshStockKg.toStringAsFixed(1)} kg',
           icon: Icons.eco_outlined,
+          accent: AppTokens.successStrong,
           status: !stockHasStatus
               ? 'Sin indicador'
               : stockIsCritical
@@ -337,6 +301,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ? '—'
               : '${currentYield.toStringAsFixed(1)}%',
           icon: Icons.autorenew_outlined,
+          accent: AppTokens.brandPink,
           status: yieldDelta == null
               ? 'Sin comparativo'
               : '${yieldDelta >= 0 ? '+' : ''}${yieldDelta.toStringAsFixed(1)} pp',
@@ -578,6 +543,7 @@ class _KpiCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.icon,
+    required this.accent,
     required this.status,
     required this.statusColor,
     required this.statusBackground,
@@ -587,6 +553,7 @@ class _KpiCard extends StatelessWidget {
   final String title;
   final String value;
   final IconData icon;
+  final Color accent;
   final String status;
   final Color statusColor;
   final Color statusBackground;
@@ -596,12 +563,16 @@ class _KpiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
+        side: BorderSide(color: accent, width: 1.2),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 21, color: theme.colorScheme.primary),
+            Icon(icon, size: 21, color: accent),
             const SizedBox(height: 6),
             Text(
               title,
@@ -669,6 +640,10 @@ class _InventoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
+        side: BorderSide(color: accent, width: 1.2),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(

@@ -6,6 +6,7 @@ import routes, { publicRoutes } from './routes.js';
 import { errorHandler } from './errors.js';
 import { pool } from './db.js';
 import { ensureAuthSchema } from './auth-schema.js';
+import { corsOptions } from './cors-config.js';
 
 if (!process.env.DATABASE_URL || !process.env.JWT_SECRET) {
   throw new Error('Configura DATABASE_URL y JWT_SECRET en el entorno del servidor.');
@@ -22,10 +23,7 @@ if (process.env.NODE_ENV === 'production') {
 
 const app = express();
 app.use(helmet());
-const corsOrigin = process.env.CORS_ORIGIN || '*';
-app.use(cors({
-  origin: corsOrigin === '*' ? '*' : corsOrigin.split(','),
-}));
+app.use(cors(corsOptions()));
 app.use(express.json({ limit: '1mb' }));
 app.use((req, res, next) => {
   if (

@@ -9,11 +9,15 @@ class ApiException implements Exception {
     required this.statusCode,
     required this.code,
     required this.message,
+    this.detail,
+    this.hasServerMessage = false,
   });
 
   final int statusCode;
   final String code;
   final String message;
+  final String? detail;
+  final bool hasServerMessage;
 
   @override
   String toString() => message;
@@ -26,6 +30,27 @@ class ApiUnavailableException implements Exception {
 
   @override
   String toString() => message;
+}
+
+String? _formatErrorDetail(dynamic value) {
+  if (value == null) return null;
+  if (value is String) {
+    final detail = value.trim();
+    return detail.isEmpty ? null : detail;
+  }
+  if (value is Map) {
+    return value.entries
+        .map((entry) {
+          final detail = _formatErrorDetail(entry.value);
+          return detail == null ? null : '${entry.key}: $detail';
+        })
+        .whereType<String>()
+        .join('\n');
+  }
+  if (value is Iterable) {
+    return value.map(_formatErrorDetail).whereType<String>().join('\n');
+  }
+  return value.toString();
 }
 
 Uri _withApiPrefix(Uri uri) {
@@ -157,13 +182,37 @@ class ApiClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final error = decoded['error'];
-      final errorBody = error is Map<String, dynamic> ? error : const {};
+      final errorValue = decoded['error'];
+      final errorBody =
+          errorValue is Map<String, dynamic> ? errorValue : const {};
+      final rawMessage = errorBody['message'] ??
+          decoded['message'] ??
+          (errorValue is String ? errorValue : null);
+      final message = rawMessage?.toString().trim();
+      final detailValues = <dynamic>[
+        for (final entry in errorBody.entries)
+          if (entry.key != 'code' && entry.key != 'message') entry.value,
+        for (final entry in decoded.entries)
+          if (entry.key != 'error' &&
+              entry.key != 'code' &&
+              entry.key != 'message')
+            entry.value,
+      ];
+      final details = detailValues
+          .map(_formatErrorDetail)
+          .whereType<String>()
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .join('\n');
       throw ApiException(
         statusCode: response.statusCode,
-        code: errorBody['code']?.toString() ?? 'HTTP_ERROR',
-        message: errorBody['message']?.toString() ??
-            'Error del servidor (${response.statusCode}).',
+        code:
+            (errorBody['code'] ?? decoded['code'])?.toString() ?? 'HTTP_ERROR',
+        message: message == null || message.isEmpty
+            ? 'Error del servidor (${response.statusCode}).'
+            : message,
+        detail: details.isEmpty ? null : details,
+        hasServerMessage: message != null && message.isNotEmpty,
       );
     }
     return decoded;

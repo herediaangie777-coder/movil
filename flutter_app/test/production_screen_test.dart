@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fresas_del_oriente/api/api_client.dart';
@@ -8,6 +10,109 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets('muestra el detalle de regla de negocio del backend',
+      (tester) async {
+    final controller = PosController(
+      apiClient: ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/produccion') {
+            return http.Response(
+              jsonEncode({
+                'error': {
+                  'code': 'BUSINESS_RULE_VIOLATION',
+                  'message': 'Los datos no cumplen las reglas del negocio.',
+                  'detail': 'El lote seleccionado no tiene saldo suficiente.',
+                },
+              }),
+              400,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      ),
+    );
+    controller.login('admin@fresas.co', 'Admin123');
+    controller
+      ..isOfflineMode = false
+      ..api.accessToken = 'jwt-production';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(body: ProductionScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva producción'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Los datos no cumplen las reglas del negocio.\n'
+        'El lote seleccionado no tiene saldo suficiente.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('muestra código, lote y kilos cuando faltan detalles del error',
+      (tester) async {
+    final controller = PosController(
+      apiClient: ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/produccion') {
+            return http.Response(
+              jsonEncode({
+                'error': {
+                  'code': 'INSUFFICIENT_STOCK',
+                  'message': 'Stock insuficiente en el lote de origen.',
+                },
+              }),
+              409,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      ),
+    );
+    controller.login('admin@fresas.co', 'Admin123');
+    final lot = controller.availableLots().first;
+    controller
+      ..isOfflineMode = false
+      ..api.accessToken = 'jwt-production';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(body: ProductionScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva producción'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Stock insuficiente en el lote de origen.\n'
+        'Código: INSUFFICIENT_STOCK; lote: ${lot.code} (ID ${lot.id}); '
+        'cantidad enviada: 1.00 kg.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('muestra carga, error y vacío en la lista de producción',
       (tester) async {
     final controller = _controller();
@@ -78,6 +183,26 @@ void main() {
 
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Kilos a producir'),
+      '1.234',
+    );
+    await tester.tap(find.text('Registrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Máximo 2 decimales.'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kilos a producir'),
+      '1.50',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Merma estimada'),
+      '0.001',
+    );
+    await tester.tap(find.text('Registrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Máximo 2 decimales.'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kilos a producir'),
       '99999',
     );
     await tester.tap(find.text('Registrar'));
@@ -91,6 +216,10 @@ void main() {
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Observaciones'),
       'Turno de la mañana',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Merma estimada'),
+      '0.00',
     );
     await tester.tap(find.text('Registrar'));
     await tester.pumpAndSettle();
