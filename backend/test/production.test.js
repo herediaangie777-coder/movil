@@ -5,9 +5,74 @@ process.env.DATABASE_URL ??= 'postgres://test:test@127.0.0.1:5432/test';
 const { pool } = await import('../src/db.js');
 const {
   addProductionDetail,
+  createProduction,
   finalizeProduction,
   updateProduction,
 } = await import('../src/controllers/production.js');
+
+test('creates production with estimated frozen quantity derived from input and waste', async () => {
+  const lot = originLot(5, 10);
+  let order;
+  let insertParams;
+  const client = {
+    async query(sql, params = []) {
+      const statement = sql.replace(/\s+/g, ' ').trim();
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(statement)) return { rows: [] };
+      if (statement.startsWith('SELECT l.id_lote')) return { rows: [lot] };
+      if (statement.startsWith('INSERT INTO public.produccion')) {
+        insertParams = params;
+        order = {
+          id_produccion: 9,
+          id_usuario: params[0],
+          id_lote_origen: params[1],
+          fecha_produccion: params[2] ?? '2026-12-02',
+          cantidad_a_procesar: params[3],
+          merma: params[4],
+          observaciones: params[5],
+          cantidad_estimada_congelada: params[6],
+          estado: 'En proceso',
+        };
+        return { rows: [{ id_produccion: order.id_produccion }] };
+      }
+      if (statement.startsWith('UPDATE public.lotes')) {
+        lot.cantidad_disponible -= Number(params[1]);
+        return { rows: [] };
+      }
+      if (statement.startsWith('SELECT pr.id_produccion, pr.id_usuario')) {
+        return { rows: [{ ...order, productos_obtenidos: [] }] };
+      }
+      assert.fail(`Consulta no esperada en prueba: ${statement}`);
+    },
+    release() {},
+  };
+  const originalConnect = pool.connect;
+  pool.connect = async () => client;
+  let response;
+  try {
+    await createProduction(
+      {
+        body: {
+          id_lote_origen: 5,
+          cantidad_a_procesar: 5,
+          merma: 1,
+          fecha_produccion: '2026-12-02',
+          observaciones: '',
+        },
+        user: { id_usuario: 2 },
+      },
+      {
+        status() { return this; },
+        json(body) { response = body; },
+      },
+    );
+  } finally {
+    pool.connect = originalConnect;
+  }
+
+  assert.equal(insertParams[6], 4);
+  assert.equal(response.produccion.cantidad_estimada_congelada, 4);
+  assert.equal(lot.cantidad_disponible, 5);
+});
 
 function installFakeClient(order, lots) {
   const client = {

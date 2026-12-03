@@ -123,6 +123,8 @@ export async function createProduction(req, res) {
     ? null
     : dateOnly(req.body.fecha_produccion, 'fecha_produccion');
   const observations = optionalText(req.body.observaciones, 'observaciones', 200);
+  // Estimate the frozen output as processed input minus the expected waste.
+  const estimatedFrozenQuantity = Number((quantity - waste).toFixed(2));
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -152,10 +154,11 @@ export async function createProduction(req, res) {
     const inserted = await client.query(
       `INSERT INTO public.produccion
         (id_usuario, id_lote_origen, fecha_produccion,
-         cantidad_a_procesar, merma, observaciones)
-       VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), $4, $5, $6)
+         cantidad_a_procesar, merma, observaciones,
+         cantidad_estimada_congelada)
+       VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), $4, $5, $6, $7)
        RETURNING id_produccion`,
-      [requestUserId(req), originLotId, productionDate, quantity, waste, observations],
+      [requestUserId(req), originLotId, productionDate, quantity, waste, observations, estimatedFrozenQuantity],
     );
     const id = inserted.rows[0].id_produccion;
     await client.query(
@@ -185,6 +188,7 @@ export async function updateProduction(req, res) {
   }
   const productionDate = dateOnly(req.body.fecha_produccion, 'fecha_produccion');
   const observations = optionalText(req.body.observaciones, 'observaciones', 200);
+  const estimatedFrozenQuantity = Number((quantity - waste).toFixed(2));
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -269,9 +273,10 @@ export async function updateProduction(req, res) {
     await client.query(
       `UPDATE public.produccion
        SET id_lote_origen = $2, fecha_produccion = $3::date,
-         cantidad_a_procesar = $4, merma = $5, observaciones = $6
+         cantidad_a_procesar = $4, merma = $5, observaciones = $6,
+         cantidad_estimada_congelada = $7
        WHERE id_produccion = $1`,
-      [id, originLotId, productionDate, quantity, waste, observations],
+      [id, originLotId, productionDate, quantity, waste, observations, estimatedFrozenQuantity],
     );
     const result = await fetchProduction(client, id);
     await client.query('COMMIT');
